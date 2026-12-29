@@ -12,6 +12,7 @@ services:
     volumes:
       - data:/app/data
     read_only: true
+    tmpfs: [/tmp] # for the load test
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 volumes:

@@ -19,7 +19,7 @@ fi
 
 id gamerelay >/dev/null 2>&1 || useradd --system --home-dir /var/lib/game-relay --shell /usr/sbin/nologin gamerelay
 install -d -o root -g root -m 755 /opt/game-relay
-install -m 644 package.json server.js ws.js games.js /opt/game-relay/
+install -m 644 package.json server.js ws.js games.js loadtest.js /opt/game-relay/
 install -d -o gamerelay -g gamerelay -m 750 /var/lib/game-relay
 
 if [ ! -f /etc/default/game-relay ]; then
@@ -64,8 +64,9 @@ case "\${1:-}" in
   add|list|remove) cd /opt/game-relay && exec runuser -u gamerelay -- env GAMES_FILE=/var/lib/game-relay/games.json $NODE games.js "\$@" ;;
   status) exec systemctl --no-pager status game-relay ;;
   logs) exec journalctl -u game-relay -n 100 -f ;;
+  loadtest) shift; cd /opt/game-relay && exec runuser -u gamerelay -- $NODE loadtest.js "\$@" ;;
   update) git -C "$HERE" pull --ff-only && exec "$HERE/install.sh" ;;
-  *) echo "usage: game-relay add <name> [rooms] [players] [key] | list | remove <name> | status | logs | update"; exit 1 ;;
+  *) echo "usage: game-relay add <name> [rooms] [players] [key] | list | remove <name> | status | logs | loadtest | update"; exit 1 ;;
 esac
 CMD
 chmod 755 /usr/local/bin/game-relay

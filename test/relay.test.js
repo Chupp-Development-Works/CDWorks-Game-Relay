@@ -110,6 +110,20 @@ test('flooding is cut off', async () => {
   assert.equal((await h.next()).why, 'too-much');
 });
 
+test('a host too far behind is cut off, and the relay carries on', async () => {
+  const h = await host('9.1.1.1');
+  const { code } = await h.next();
+  const a = await joinRoom(code, '9.1.1.2');
+  await a.next();
+  const b = await joinRoom(code, '9.1.1.3');
+  await b.next(); await a.next();
+  Object.defineProperty(server.rooms.get(code.replace('-', '')).peers.get(1).conn, 'backlog', { value: 2 ** 21 });
+  a.packet(0, 0, 'hello');
+  assert.deepEqual(await a.next(), { op: 'closed' });
+  assert.deepEqual(await b.next(), { op: 'closed' });
+  assert.deepEqual(await (await fetch(`http://${url}/health`)).json(), { ok: true });
+});
+
 test('http', async () => {
   const get = (p, key) => fetch(`http://${url}${p}`, { headers: { ...(key ? { 'x-game-key': key } : {}), 'x-forwarded-for': '7.1.1.1' } });
   assert.deepEqual(await (await get('/health')).json(), { ok: true });

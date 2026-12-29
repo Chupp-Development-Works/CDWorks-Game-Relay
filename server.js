@@ -19,6 +19,7 @@ const SILENT_AFTER = 45_000;
 const CONNECTIONS_PER_IP = 24;
 const ROOMS_PER_IP = 6;
 const MISSES_PER_MINUTE = 12;
+export const OVERHEAD = 70; // what WebSocket, encryption and the network add to a packet on its way out, roughly
 
 export function startServer({ port = 8787, bind = '0.0.0.0', gamesFile, trustProxy = '', quiet = false } = {}) {
   const games = new Games(gamesFile);
@@ -132,7 +133,7 @@ export function startServer({ port = 8787, bind = '0.0.0.0', gamesFile, trustPro
       const count = [...rooms.values()].filter((r) => r.game === game.name).length;
       if (count >= game.rooms || v.rooms >= ROOMS_PER_IP) return refuse(me, 'busy');
       const max = Math.max(2, Math.min(game.players, Number(m.max) || game.players));
-      const room = { code: newCode(), game: game.name, version, max, locked: false, peers: new Map([[1, me]]), next: 2, ip: me.ip };
+      const room = { code: newCode(), game: game.name, version, max, locked: false, peers: new Map([[1, me]]), next: 2, ip: me.ip, since: Date.now(), sent: 0 };
       rooms.set(room.code, room);
       v.rooms++;
       me.id = 1;
@@ -165,10 +166,14 @@ export function startServer({ port = 8787, bind = '0.0.0.0', gamesFile, trustPro
     const target = b.readInt32LE(0);
     const droppable = (b[4] & 1) === 1;
     b.writeInt32LE(me.id, 0);
-    for (const [id, p] of me.room.peers) {
+    const { room } = me; // cutting off a slow host below empties me.room
+    for (const [id, p] of room.peers) {
       if (id === me.id || (target > 0 && id !== target) || (target < 0 && id === -target)) continue;
       if (p.conn.backlog > KICK_ABOVE) p.conn.close(1013);
-      else if (!droppable || p.conn.backlog < DROP_ABOVE) p.conn.binary(b);
+      else if (!droppable || p.conn.backlog < DROP_ABOVE) {
+        p.conn.binary(b);
+        room.sent += b.length + OVERHEAD;
+      }
     }
   }
 
@@ -180,7 +185,8 @@ export function startServer({ port = 8787, bind = '0.0.0.0', gamesFile, trustPro
     if (me.id === 1) {
       rooms.delete(room.code);
       visitor(room.ip).rooms--;
-      log('room', pretty(room.code), 'closed');
+      const seconds = Math.max(1, (Date.now() - room.since) / 1000);
+      log('room', pretty(room.code), `closed after ${Math.round(seconds / 60)} min, used ${((room.sent * 8) / 1e6 / seconds).toFixed(3)} Mbit/s of upload`);
       for (const p of room.peers.values()) { p.room = null; dismiss(p, { op: 'closed' }, 1000); }
     } else for (const p of room.peers.values()) tell(p, { op: 'left', id: me.id });
   }

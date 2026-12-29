@@ -20,6 +20,7 @@ It's a small Node.js service with no packages to install, and one relay can serv
 - [Use it in a Godot game](#use-it-in-a-godot-game)
 - [Raccoon Delivery Service](#raccoon-delivery-service)
 - [Manage it](#manage-it)
+- [How many rooms fit](#how-many-rooms-fit)
 - [Install with Docker](#install-with-docker)
 - [Troubleshooting](#troubleshooting)
 - [Limits](#limits)
@@ -150,7 +151,8 @@ To play it through your own relay, add it with `game-relay add raccoon-delivery 
 | Command | What it does |
 | --- | --- |
 | `game-relay status` | Shows whether it's running |
-| `game-relay logs` | Follows the log. Rooms opening and closing are listed, players aren't. |
+| `game-relay logs` | Follows the log. It lists rooms opening and closing, and how much upload each one used, but no players. |
+| `game-relay loadtest` | Works out [how many rooms fit](#how-many-rooms-fit) |
 | `game-relay update` | Gets the newest version and restarts, which closes any open rooms |
 | `systemctl restart game-relay` | Restarts it, for example after changing a setting |
 
@@ -168,6 +170,26 @@ rm -r /etc/systemd/system/game-relay.service /usr/local/bin/game-relay /etc/defa
 userdel gamerelay
 ```
 
+## How many rooms fit
+
+The relay passes every packet on to everyone else in the room, so your upload usually runs out before the machine does. The load test checks both. Put your own upload speed in place of 20, in Mbit/s:
+
+```sh
+game-relay loadtest --upload 20
+```
+
+It starts a second, private relay on the same machine, fills it with pretend players, and adds rooms until packets arrive late. That takes about a minute. The real relay isn't touched, but it shares the machine, so pick a moment when nobody's playing.
+
+The pretend players send 20 packets of 120 bytes a second, with 4 in a room. That's only a guess at what your game does. For a real answer, measure it:
+
+1. Play a busy round through the relay, then let the host leave.
+2. Run `game-relay logs`. The line for that room ends with what it used on average, such as `used 0.380 Mbit/s of upload`.
+3. Pass that on: `game-relay loadtest --upload 20 --room 0.38`
+
+`game-relay loadtest --help` lists the other options, such as the number of players.
+
+To hold a game to the number you get, remove it and add it again with that many rooms and [the key it already has](#add-a-game).
+
 ## Install with Docker
 
 ```sh
@@ -178,7 +200,7 @@ docker compose up -d --build
 docker compose exec relay node games.js add my-game
 ```
 
-Settings are in `.env`. Set `LISTEN=0.0.0.0` if your tunnel or proxy runs on another machine. For the commands under [Add a game](#add-a-game), write `docker compose exec relay node games.js` in place of `game-relay`.
+Settings are in `.env`. Set `LISTEN=0.0.0.0` if your tunnel or proxy runs on another machine. For the commands under [Add a game](#add-a-game), write `docker compose exec relay node games.js` in place of `game-relay`. The load test is `docker compose exec relay node loadtest.js`, and the log is `docker compose logs`.
 
 To update, run `git pull`, then `docker compose up -d --build`.
 
@@ -200,7 +222,7 @@ To update, run `git pull`, then `docker compose up -d --build`.
 - **Per player:** 512 KB a second, and 64 KB for a single message.
 - **Rooms live in memory.** Restarting the relay closes them all.
 - **It uses WebSocket, which runs over TCP.** One lost packet holds up the ones behind it. That's fine for co-op, party and turn-based games, but a competitive shooter is better off with UDP.
-- **All traffic goes through your connection.** For Raccoon Delivery Service that's modest, but plan your upload speed around the number of rooms.
+- **All traffic goes through your connection.** The [load test](#how-many-rooms-fit) shows how many rooms that allows.
 
 The numbers are constants at the top of [`server.js`](server.js).
 
@@ -238,9 +260,11 @@ GAMES_FILE=dev.json npm start
 
 ## License
 
-Copyright 2026 Chupp Development Works. The source is public, but this isn't open source.
+The relay is open source under the [GNU Affero General Public License, version 3](LICENSE).
 
-- **You can** read it, run an unmodified copy, and put the files in `godot/` into your own games, including ones you sell.
-- **You can't** publish a changed version, or redistribute it.
+- **You can** run it, change it, fork it and share it, for free.
+- **If you change it and other people use your version,** even only over the internet, you have to offer them the source code of that version under the same license.
 
-See [LICENSE.md](LICENSE.md). To ask for something else, [open an issue](https://github.com/Chupp-Development-Works/CDWorks-Game-Relay/issues).
+The files in [`godot/`](godot) are under the [MIT license](godot/LICENSE) instead, so you can put them in any game, including ones you sell, without opening up the game. Keep their license text with them, for example in your credits.
+
+This is a summary. The licenses themselves are what counts. The CDWorks name and icon aren't included, so give your own version a different name. See [NOTICE.md](NOTICE.md).
