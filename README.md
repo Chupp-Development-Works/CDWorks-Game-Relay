@@ -141,14 +141,9 @@ multiplayer.multiplayer_peer = peer
 
 ![Raccoon Delivery Service: the join screen with a code typed in](docs/join.png)
 
-The game ships with a relay's address and key built in. To run it on your own relay, put a file named `server.txt` next to the `.exe`, with the address on the first line and the key on the second:
+The game connects to the relay at `relay.cdworks.us` by itself, so players have nothing to set up.
 
-```
-wss://relay.example.com
-the-key-from-game-relay-list
-```
-
-You can also enter them in the game, under **Settings**, **Online**.
+To play it through your own relay, add it with `game-relay add raccoon-delivery 50 4`. Then everyone in the crew opens **Settings**, **Online**, turns on **Use your own relay**, and enters its address and key.
 
 ## Manage it
 
