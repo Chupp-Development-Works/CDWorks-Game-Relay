@@ -1,0 +1,9 @@
+{
+  "name": "cdworks-game-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Join codes and a packet relay for small multiplayer games",
+  "engines": { "node": ">=18.2" },
+  "scripts": { "start": "node server.js", "test": "node --test" }
+}

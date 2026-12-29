@@ -1,0 +1,18 @@
+services:
+  relay:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Who is in front of this: "cloudflare" (tunnel or orange cloud), "proxy" (nginx, Caddy, Traefik...), or empty for nobody.
+      # Only set it if visitors can't reach the port directly, or they can fake their address and dodge the limits.
+      TRUST_PROXY: ${TRUST_PROXY:-}
+    ports:
+      # Only this machine by default. If your proxy or cloudflared runs elsewhere, set LISTEN=0.0.0.0 in .env.
+      - "${LISTEN:-127.0.0.1}:${PORT:-8787}:8787"
+    volumes:
+      - data:/app/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  data:
